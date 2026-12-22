@@ -39,7 +39,7 @@ function dashboard(){
  <section class="history">${due.length?`<div class="sectionTitle"><h2>Retornos pendentes</h2><a href="#retornos">Ver todos</a></div>${due.slice(0,3).map(o=>rowLink(o,true)).join('')}`:''}
  <div class="sectionTitle"><h2>Últimos orçamentos</h2><a href="#lista">Ver todos</a></div>
  ${data.quotes.slice(0,5).map(o=>rowLink(o)).join('')||empty('Seus orçamentos aparecerão aqui.','calculo')}
- <a class="sample" href="#exemplo">${art('portao')}<span><strong>Portão basculante com motor</strong><small>Experimente o exemplo do quiz</small></span>${ic('caret-right')}</a>
+ <a class="sample" href="#exemplo">${art('portao')}<span><strong>Portão basculante com motor</strong><small>Ver orçamento de exemplo</small></span>${ic('caret-right')}</a>
  <p class="hint">Seus dados ficam neste navegador. Salve os PDFs para manter uma cópia dos orçamentos.</p></section></div>`;
 }
 function list(which){

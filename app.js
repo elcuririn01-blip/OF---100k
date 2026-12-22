@@ -1,4 +1,4 @@
-/* Teste do serralheiro */
+/* Serralheria no Preço Certo */
 
 const CONFIG = {
   preco: "29,90",
@@ -215,7 +215,7 @@ const STEPS = [
     id: "capa",
     render: () => `
       <section class="cover">
-        <p class="cover__tag reveal"><img class="cover__logo" src="img/simbolo.svg?v=4" alt="" width="20" height="20"> Teste do serralheiro</p>
+        <p class="cover__tag reveal"><img class="cover__logo" src="img/simbolo.svg?v=4" alt="" width="20" height="20"> Serralheria no Preço Certo</p>
         <h1 class="reveal">
           Serralheiro que cobra <span class="hl">preço fixo de cabeça</span> está
           <span class="warn">acumulando prejuízo</span> e deixando o lucro escapar
@@ -437,7 +437,7 @@ const STEPS = [
             <div class="risk__bar"><i style="--w:${risco.pct}%"></i></div>
             <p class="risk__time">${risco.nivel === "Alto" ? "Do jeito que está, a cada portão você pode estar pagando parte do material e do seu tempo do próprio bolso." : risco.nivel === "Médio" ? "Tem serviço em que o seu preço não cobre tudo o que entrou, e você só descobre depois." : "Hoje dá certo, mas basta um pilar oco ou uma barra a mais pra conta virar contra você."}</p>${tempo ? `<p class="risk__time">⏱️ ${tempo}</p>` : ""}
           </div>
-          <p class="indicador">Percentual ilustrativo do teste, baseado na sua resposta sobre serviços em que cobrou pouco.</p><div class="finds">
+          <p class="indicador">Percentual ilustrativo com base na sua resposta sobre serviços em que cobrou pouco.</p><div class="finds">
             <p class="checks__title">O que encontramos:</p>
             <ul role="list">
               ${achados.map((f) => `<li><span class="finds__ic">${ic("alert")}</span><span>${f}</span></li>`).join("")}
@@ -662,8 +662,8 @@ const STEPS = [
 
         <div class="guarantee reveal" role="group" aria-label="Garantia de 7 dias">
           <div class="seal" aria-hidden="true"><b>7</b><span>dias</span><small>Garantia incondicional</small></div>
-          <p><b>Funciona assim:</b> você acessa o Serralheria no Preço Certo agora, usa por 7 dias, faz orçamento, manda PDF pro cliente, testa tudo à vontade.</p>
-          <p>Se nesses 7 dias você achar que o app não valeu cada centavo que pagou (por qualquer motivo, sem precisar explicar nada), é só mandar uma mensagem e a gente devolve 100% do seu dinheiro.</p>
+          <p><b>Garantia de 7 dias após a compra.</b></p>
+          <p>Se quiser cancelar nesse prazo, é só mandar uma mensagem para solicitar o reembolso integral.</p>
           <p><b>Sem pergunta e sem burocracia.</b></p>
         </div>
 
