@@ -196,6 +196,7 @@ function question({ id, title, subtitle, options, longa }) {
         onTap(btn, () => {
           if (locked) return;
           locked = true;
+          window.quizEvent?.("QuizAnswer", { step: id, question: number, option: Number(btn.dataset.option) + 1 });
           el.querySelectorAll(".opt").forEach((b) => b.classList.remove("is-picked"));
           btn.classList.add("is-picked");
           const picked = options[Number(btn.dataset.option)];
@@ -530,7 +531,7 @@ const STEPS = [
       const valor = num(CONFIG.preco), de = num(CONFIG.precoDe);
       const desconto = valor && de ? Math.round((1 - valor / de) * 100) : 0;
       const economia = (de - valor).toFixed(2).replace(".", ",");
-      const cta = (txt) => `<a class="btn btn--pulse" href="${CONFIG.checkoutUrl || "#oferta"}" data-checkout>${txt}</a>`;
+      const cta = (txt) => `<a class="btn btn--pulse" href="#oferta" data-checkout>${txt}</a>`;
       const lista = (itens, bad) => `<ul role="list">${itens.map((t) => `<li>${okIc(bad)}<span><b>${t}</b></span></li>`).join("")}</ul>`;
       return `
       <section class="pv">
@@ -678,16 +679,21 @@ const STEPS = [
     mount: (el) => {
       const stopStory = window.mountHistoria ? window.mountHistoria(el.querySelector("[data-story]")) : () => {};
       const stopReveal = seqReveal(el.querySelector("section"));
-      el.querySelectorAll("[data-checkout]").forEach(link => {
+      const destination = window.quizCheckout?.(CONFIG.checkoutUrl) || CONFIG.checkoutUrl;
+      const checkout = document.querySelector("#checkout a");
+      checkout.href = destination;
+      el.querySelectorAll("[data-checkout]").forEach((link, index) => {
+        if (!window.OFERTA.referencia) link.href = destination;
         link.rel = "noopener noreferrer";
         link.target = "_blank";
         link.addEventListener("click", e => {
+          window.quizEvent?.("QuizOfferClick", { position: index + 1 });
           if (window.OFERTA.referencia) {
             e.preventDefault();
             const dialog = document.getElementById("checkout");
-            dialog.querySelector("a").href = CONFIG.checkoutUrl;
+            checkout.href = window.quizCheckout?.(checkout.href) || checkout.href;
             dialog.showModal();
-          }
+          } else window.quizEvent?.("QuizCheckoutClick");
         });
       });
       return () => { stopStory(); stopReveal(); };
@@ -780,6 +786,7 @@ function render() {
   const oldProgress = app.querySelector(".q__progress span")?.style.width;
   app.innerHTML = step.render({ state });
   app.dataset.step = step.id;
+  window.quizEvent?.("QuizStep", { step: step.id });
   const bar = app.querySelector('.q__progress span');
   if (bar && oldProgress && !matchMedia('(prefers-reduced-motion: reduce)').matches) bar.animate([{width:oldProgress},{width:bar.style.width}],{duration:500,easing:'cubic-bezier(.2,.8,.2,1)'});
   const title=app.querySelector('h1,h2');
@@ -790,7 +797,10 @@ function render() {
   saveProgress();
   if (step.id === "oferta") gravaCookie();
   const nextBtn = app.querySelector("[data-next]");
-  if (nextBtn) onTap(nextBtn, () => next());
+  if (nextBtn) onTap(nextBtn, () => {
+    window.quizEvent?.(step.id === "capa" ? "QuizStart" : "QuizNext", { step: step.id });
+    next();
+  });
   const backBtn = app.querySelector("[data-back]");
   if (backBtn) onTap(backBtn, back);
   const restartBtn = app.querySelector("[data-restart]");
@@ -806,16 +816,21 @@ function next(answer) {
   if (step.onNext) step.onNext(state);
   let i = state.step + 1;
   while (i < STEPS.length - 1 && pula(i)) i++;
-  if (i < STEPS.length) { state.step = i; render(); }
+  if (i < STEPS.length) {
+    if (STEPS[i].id === "oferta") window.quizEvent?.("QuizComplete");
+    state.step = i; render();
+  }
 }
 
 function back() {
+  window.quizEvent?.("QuizBack", { step: STEPS[state.step].id });
   let i = state.step - 1;
   while (i > 0 && pula(i)) i--;
   if (i >= 0) { state.step = i; render(); }
 }
 
 function restart() {
+  window.quizEvent?.("QuizRestart");
   try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
   apagaCookie();
   state.step = 0; state.answers = {};
