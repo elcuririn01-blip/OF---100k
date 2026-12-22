@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], view=$('#view'), dialog=$('#dialog');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=i=>'<i aria-hidden="true" class="ph-bold ph-'+i+'"></i>';
-const art=(name,cls='')=>'<img class="art '+cls+'" src="ilustracoes/'+name+'.svg" alt="">';
+const art=(name,cls='')=>'<img class="art '+cls+'" src="/app/ilustracoes/'+name+'.svg" alt="">';
 const btn=(label,id,icon='',cls='')=>`<button type="button" class="${cls}" data-action="${id}">${icon?ic(icon):''}${label}</button>`;
 const input=(label,key,value='',type='text',extra='')=>`<label>${label}<input ${type==='money'?'inputmode="decimal"':'type="'+type+'"'} name="${key}" value="${esc(type==='money'?String(value).replace(/^(\d+)\.(\d{1,2})$/,'$1,$2'):value)}" maxlength="${type==='money'?12:100}" ${extra}></label>`;
 const textarea=(label,key,value,extra='')=>`<label>${label}<textarea name="${key}" rows="3" maxlength="900" ${extra}>${esc(value)}</textarea></label>`;
@@ -54,7 +54,7 @@ function list(which){
 }
 function profile(){const s=data.shop;mobileFile=s.logo;
  return `${title('Minha oficina')}<form id="profile" class="panel">${head('Dados da proposta','solda')}
- <div class="logoRow"><img id="logo" src="${s.logo||'simbolo.svg'}" alt="Logo da oficina"><label class="secondary">Escolher logo<input hidden type="file" id="image" accept="image/png,image/jpeg,image/webp"></label>${btn('Remover','removeLogo','','text')}</div>
+ <div class="logoRow"><img id="logo" src="${s.logo||'/app/simbolo.svg'}" alt="Logo da oficina"><label class="secondary">Escolher logo<input hidden type="file" id="image" accept="image/png,image/jpeg,image/webp"></label>${btn('Remover','removeLogo','','text')}</div>
  ${input('Nome da serralheria','name',s.name,'text','required')}${input('Telefone / WhatsApp','phone',s.phone,'tel')}${input('Cidade e estado','city',s.city)}
  ${input('Validade em dias','days',s.days,'number','min="1" max="365" required')}
  ${input('Garantia','guarantee',s.guarantee,'text','placeholder="Ex. 1 ano na estrutura"')}
@@ -133,7 +133,7 @@ const groups=[['mat','Material'],['mo','Mão de obra'],['extra','Imprevistos']];
 function receipt(o){
  const t=totals(o),s=data.shop;
  return `${title('Orçamento '+number(o),'lista')}<div class="layout"><div class="panel paper">
- <div class="letterhead"><img alt="" src="${s.logo||'simbolo.svg'}"><div><strong>${esc(s.name||'Serralheria no Preço Certo')}</strong><small>${esc([s.city,s.phone].filter(Boolean).join(' · '))}</small></div></div>
+ <div class="letterhead"><img alt="" src="${s.logo||'/app/simbolo.svg'}"><div><strong>${esc(s.name||'Serralheria no Preço Certo')}</strong><small>${esc([s.city,s.phone].filter(Boolean).join(' · '))}</small></div></div>
  <p class="hint">Emitido em ${brDate(o.date)} · Válido até ${brDate(plusDays(o.date,s.days))}</p>
  <h2>${esc(o.client)}</h2><p>${esc([o.phone,o.address].filter(Boolean).join(' · '))}</p>
  <div class="job">${art(imageFor(o))}<span><b>${esc(service(o))}</b><small>${esc(measure(o))}</small></span></div>
@@ -245,7 +245,7 @@ document.addEventListener('click',e=>{
  case 'unexpected':show('Imprevisto',`<form id="extra">${art('perdas')}${dropdown('Tipo','kind',surprises.map(a=>a[0]),0)}${input('Descrição','description',surprises[0][0],'text','required')}${input('Valor (R$)','value',surprises[0][1],'money','required')}<button class="primary">Adicionar ao orçamento</button></form>`);break;
  case 'repeat':{const old=find(arg);work=fresh({client:old.client,phone:old.phone,address:old.address});notice='Confira os dados do cliente.';go('montar');break}
  case 'duplicate':work=structuredClone(o);work.id=0;work.status=0;work.reminder='';notice='Cópia da proposta '+number(o);go('montar');break;
- case 'removeLogo':mobileFile='';$('#logo').src='simbolo.svg';$('#image').value='';break;
+ case 'removeLogo':mobileFile='';$('#logo').src='/app/simbolo.svg';$('#image').value='';break;
  case 'pdf':try{download(documentFile(o))}catch{toast('Não foi possível criar o PDF. Recarregue a página e tente novamente.')}break;
  case 'wa':whatsapp(o).catch(()=>toast('Não foi possível compartilhar. Baixe o PDF.'));break;
  case 'calendar':calendar(o);break;
