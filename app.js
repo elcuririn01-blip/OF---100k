@@ -680,20 +680,13 @@ const STEPS = [
       const stopStory = window.mountHistoria ? window.mountHistoria(el.querySelector("[data-story]")) : () => {};
       const stopReveal = seqReveal(el.querySelector("section"));
       const destination = window.quizCheckout?.(CONFIG.checkoutUrl) || CONFIG.checkoutUrl;
-      const checkout = document.querySelector("#checkout a");
-      checkout.href = destination;
       el.querySelectorAll("[data-checkout]").forEach((link, index) => {
-        if (!window.OFERTA.referencia) link.href = destination;
+        link.href = destination;
         link.rel = "noopener noreferrer";
         link.target = "_blank";
-        link.addEventListener("click", e => {
+        link.addEventListener("click", () => {
           window.quizEvent?.("QuizOfferClick", { position: index + 1 });
-          if (window.OFERTA.referencia) {
-            e.preventDefault();
-            const dialog = document.getElementById("checkout");
-            checkout.href = window.quizCheckout?.(checkout.href) || checkout.href;
-            dialog.showModal();
-          } else window.quizEvent?.("QuizCheckoutClick");
+          window.quizEvent?.("QuizCheckoutClick");
         });
       });
       return () => { stopStory(); stopReveal(); };

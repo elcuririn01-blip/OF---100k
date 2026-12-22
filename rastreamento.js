@@ -39,7 +39,5 @@
       item: [...document.querySelectorAll(".faq__item summary")].indexOf(item) + 1,
       action: item.parentElement.open ? "close" : "open"
     });
-    if (e.target.closest("#checkout a")) quizEvent("QuizCheckoutClick");
-    if (e.target.closest("#checkout button")) quizEvent("QuizCheckoutBack");
   });
 })();
