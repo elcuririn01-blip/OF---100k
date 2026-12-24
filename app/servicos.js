@@ -36,8 +36,14 @@ function amount(value){
 function parseBrief(text){
  let s=plain(text);
  const words={zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,catorze:14,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90};
- s=s.replace(/\b[a-z]+\b/g,w=>Object.hasOwn(words,w)?words[w]:w).replace(/(\d+) metros? e mei[oa]\b/g,'$1,50').replace(/(\d+)\s*(?:metros?|m)?\s+(?:e|virgula)\s+(\d{1,2})\b/g,'$1,$2').replace(/(\d+)\s*m\s*(\d{2})\b/g,'$1,$2');
- const id=[9,5,14,12,1,2,3,6,7,10,8,4,11,13,0,15].find(i=>templates[i][6].test(s));
+ s=s.replace(/\b[a-z]+\b/g,w=>Object.prototype.hasOwnProperty.call(words,w)?words[w]:w).replace(/(\d+) metros? e mei[oa]\b/g,'$1,50').replace(/(\d+)\s*(?:metros?|m)?\s+(?:e|virgula)\s+(\d{1,2})\b/g,'$1,$2').replace(/(\d+)\s*m\s*(\d{2})\b/g,'$1,$2');
+ const base=s.split(/\b(?:com|sem)\b/)[0];
+ const order=[9,5,14,12,2,3,6,7,10,8,4,1,0,11,13,15];
+ const task=/\b(?:pintura|pintar|solda|reparo|conserto)\b/.exec(base);
+ const gate=base.indexOf('portao');
+ const id=task && gate>=0 && task.index<gate ? (/pint/.test(task[0])?13:11) :
+  /basculante/.test(base)&&!/revisao|manutencao|roldana/.test(base)?0:order.find(i=>templates[i][6].test(base))??order.find(i=>templates[i][6].test(s));
+ s=s.replace(/(\d+) e mei[oa]\b/g,'$1,50');
  const dims=s.match(/(\d+(?:[.,]\d+)?)\s*(?:metros?|m)?\s*(?:x|×|por)\s*(\d+(?:[.,]\d+)?)/);
  const one=s.match(/(\d+(?:[.,]\d+)?)\s*(?:metros?\b|m²|m2|m\b|unidades?)/);
  const margin=s.match(/(?:margem|lucro)(?: de)?\s*(\d+(?:[.,]\d+)?)/)||s.match(/(\d+(?:[.,]\d+)?)\s*(?:%|por cento)\s*(?:de )?(?:margem|lucro)/);

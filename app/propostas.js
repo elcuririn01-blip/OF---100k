@@ -12,9 +12,10 @@ const key='serralheria-oficina-3', statuses=['Em aberto','Enviado','Aprovado','R
 const title=(heading,back='inicio')=>`<div class="pageTitle"><a class="square" aria-label="Voltar" href="#${back}">${ic('caret-left')}</a><h1>${heading}</h1></div>`;
 const head=(label,image)=>`<div class="sectionTitle"><h2>${label}</h2>${art(image)}</div>`;
 let data={shop:{name:'',phone:'',city:'',terms:'',guarantee:'',days:'7',logo:''},prices:templates.map(t=>t.slice(3,5)),extras:extraRows.map(r=>r[1]),quotes:[],seq:1};
-let work=null, speech=null, timer, notice='', mobileFile=null;
-try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.quotes&&stored?.shop)data=stored}catch{}
-function saveDb(){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{toast('Não foi possível salvar neste navegador. Confira o espaço disponível.');return false}}
+let logoPending=false,work=null, speech=null, timer, notice='', mobileFile=null;
+let lastSaved=null,blocked=false;
+try{lastSaved=localStorage.getItem(key);if(lastSaved){const stored=JSON.parse(lastSaved);if(!Array.isArray(stored?.quotes)||!stored.shop)throw Error();data={...data,...stored,shop:{...data.shop,...stored.shop}};data.seq=data.quotes.reduce((n,q)=>Math.max(n,q.id+1),data.seq)}}catch{blocked=true}
+function saveDb(){try{if(blocked||localStorage.getItem(key)!==lastSaved){toast('Dados indisponíveis ou alterados em outra janela. Reabra a oficina antes de salvar.');return false}const raw=JSON.stringify(data);localStorage.setItem(key,raw);lastSaved=raw;return true}catch{toast('Não foi possível salvar neste navegador. Confira o espaço disponível.');return false}}
 function toast(msg){$('#toast').textContent=msg;$('#toast').classList.add('active');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('active'),4500)}
 const go=hash=>{if(location.hash==='#'+hash)render();else location.hash=hash};
 const today=()=>dateKey();
@@ -33,6 +34,7 @@ function dashboard(){
  <div class="hero"><div><h2>Orçamento por áudio</h2><p>Fale o serviço e as medidas para montar a proposta.</p>
  <a href="#audio" class="primary">${ic('microphone')} Falar o serviço</a></div>${art('audio')}</div>
  <a class="manual" href="#novo">${ic('note-pencil')} Montar na mão</a>
+ <div id="drafts"></div><button class="installBox" type="button" data-action="install"><img src="/app/icone-180.png" width="42" height="42" alt=""><span>Adicionar à tela inicial<small>Acesse a oficina mesmo sem internet</small></span>${ic('download-simple')}</button>
  <div class="stats"><div><small>Orçado no mês</small><b>${fmt(list.reduce((s,o)=>s+totals(o).total,0))}</b></div><div><small>Aprovados</small><b>${list.filter(o=>o.status===2).length} de ${list.length}</b></div></div>
  <h2>Ferramentas</h2>
  <div class="tools">${[['catalogo','Serviços e preços','ferramentas'],['clientes','Clientes','cliente'],['retornos','Retornos','tempo'],['perfil','Minha oficina','solda']].map(([url,l,a])=>`<a href="#${url}">${art(a)}<span>${l}</span></a>`).join('')}</div></section>
@@ -40,7 +42,7 @@ function dashboard(){
  <div class="sectionTitle"><h2>Últimos orçamentos</h2><a href="#lista">Ver todos</a></div>
  ${data.quotes.slice(0,5).map(o=>rowLink(o)).join('')||empty('Seus orçamentos aparecerão aqui.','calculo')}
  <a class="sample" href="#exemplo">${art('portao')}<span><strong>Portão basculante com motor</strong><small>Ver orçamento de exemplo</small></span>${ic('caret-right')}</a>
- <p class="hint">Seus dados ficam neste navegador. Salve os PDFs para manter uma cópia dos orçamentos.</p></section></div>`;
+ <p class="hint">Seus dados ficam neste navegador. Em Minha oficina, exporte uma cópia antes de trocar de navegador ou instalar no iPhone.</p></section></div>`;
 }
 function list(which){
  const reminders=which==='retornos',clients=which==='clientes';
@@ -59,7 +61,7 @@ function profile(){const s=data.shop;mobileFile=s.logo;
  ${input('Validade em dias','days',s.days,'number','min="1" max="365" required')}
  ${input('Garantia','guarantee',s.guarantee,'text','placeholder="Ex. 1 ano na estrutura"')}
  ${textarea('Condições de pagamento e observações','terms',s.terms)}
- <button class="primary">Salvar dados</button></form>`}
+ <button class="primary">Salvar dados</button></form><section class="panel backups"><h2>Cópia de segurança</h2><p class="hint">Os dados ficam neste dispositivo. Exporte seus orçamentos, clientes, preços e perfil. Guarde o arquivo em local seguro e importe no app instalado.</p><button class="secondary" data-action="export">Exportar dados</button><label class="secondary">Importar cópia<input hidden type="file" accept=".json,application/json" id="restore"></label></section>`}
 function catalog(){
  return `${title('Serviços e preços')}<form id="catalog"><div class="panel">${head('Tabela da oficina','ferramentas')}<p class="hint">Os preços iniciais são exemplos. Ajuste os custos para cada quantidade de referência. As mudanças valem para novos orçamentos.</p>
  ${templates.map(([name,unit,q],i)=>`<details class="service"><summary>${name}<small>${String(q).replace('.',',')} ${unit}</small></summary><div class="two">${input('Material (R$)','m'+i,data.prices[i][0],'money')}${input('Mão de obra (R$)','l'+i,data.prices[i][1],'money')}</div></details>`).join('')}</div>
@@ -72,14 +74,14 @@ function voice(){return `${title('Orçamento por áudio')}<div class="panel voic
  ${btn('Usar exemplo do quiz','fillExample','note-pencil','text')}${btn('Montar orçamento','parse','calculator','primary')}</div>`}
 function stopSpeech(){if(speech){let r=speech;speech=null;r.onend=r.onresult=r.onerror=null;try{r.abort()}catch{}}}
 function dictate(){
- if(speech){speech.stop();return}
+ if(speech){try{speech.stop()}catch{stopSpeech()}return}
  const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;
  const info=$('#micInfo'),field=$('[name=brief]'),button=$('[data-action=mic]');
  const fail='Não foi possível usar o microfone. Digite a descrição ou use o ditado do teclado.';
  if(!Engine){info.textContent=fail;field.focus();return}
- const r=speech=new Engine();r.lang='pt-BR';r.interimResults=true;r.continuous=true;
+ let r;try{r=speech=new Engine()}catch{info.textContent=fail;field.focus();return}r.lang='pt-BR';r.interimResults=true;r.continuous=true;
  const start=field.value.trim();
- r.onresult=e=>{field.value=[start,...Array.from(e.results,x=>x[0].transcript)].join(' ').trim()};
+ r.onresult=e=>{field.value=[start,...Array.from(e.results,x=>x[0].transcript)].join(' ').trim();field.dispatchEvent(new Event('input',{bubbles:true}))};
  r.onerror=()=>{info.textContent=fail};
  r.onend=()=>{speech=null;button.innerHTML=ic('microphone')+' Gravar mais';if(info.textContent!==fail)info.textContent='Confira a descrição antes de montar o orçamento.'};
  try{r.start();button.innerHTML=ic('stop-circle')+' Parar gravação';info.textContent='Ouvindo…'}catch{stopSpeech();info.textContent=fail}
@@ -114,6 +116,7 @@ function editor(o){
  return `${title(o.id?'Editar orçamento':'Novo orçamento',o.id?'ver/'+o.id:'inicio')}<form id="editor" class="layout"><button type="button" data-action="summary" class="quickTotal"><span>Total do orçamento<strong id="liveAmount"></strong></span><span>Conferir ${ic('arrow-down')}</span></button>
  <div class="stack">
  ${notice?`<p class="notice">${esc(notice)}</p>`:''}
+ ${o.brief?'<details class="panel"><summary>Pedido original · só para a oficina</summary><p class="multiline">'+esc(o.brief)+'</p></details>':''}
  <section class="panel">${head('Cliente','cliente')}${input('Nome do cliente','client',o.client,'text','required placeholder="Nome ou empresa" list="names"')}<datalist id="names">${[...new Set(data.quotes.map(x=>x.client))].map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>${input('WhatsApp com DDD','phone',o.phone,'tel')}${input('Endereço do serviço','address',o.address)}</section>
  <section class="panel">${head('Serviço',imageFor(o))}${dropdown('Tipo de serviço','service',templates.map(t=>t[0]),o.service)}
  ${o.service===15?input('Descrição do serviço','name',o.name,'text','required'):''}
@@ -154,8 +157,10 @@ function documentFile(o){
  function page(){
  pdf.setFillColor('#172838');pdf.rect(0,0,210,31,'F');pdf.setFillColor('#ed6724');pdf.rect(0,31,210,1.3,'F');
  if(s.logo)pdf.addImage(s.logo,'PNG',16,5,21,21);
- text((s.name||'Serralheria no Preço Certo').slice(0,39),s.logo?41:16,14,13,true,'left','#ffffff');
- text([s.city,s.phone].filter(Boolean).join('  |  ').slice(0,54),s.logo?41:16,22,9,false,'left','#e1e7ed');
+ const fit=(v,size,bold)=>{pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);return Math.min(size,size*(s.logo?102:127)/Math.max(1,pdf.getTextWidth(v)))};
+ const shopName=s.name||'Serralheria no Preço Certo',contact=[s.city,s.phone].filter(Boolean).join('  |  ');
+ text(shopName,s.logo?41:16,14,fit(shopName,13,true),true,'left','#ffffff');
+ text(contact,s.logo?41:16,22,fit(contact,9,false),false,'left','#e1e7ed');
  text('Orçamento '+number(o),194,15,12,true,'right','#ffffff');text(brDate(o.date),194,22,10,false,'right','#fff2e1');
  text('Página '+pdf.getNumberOfPages(),194,286,9,false,'right','#687484');y=45;
  }
@@ -165,7 +170,7 @@ function documentFile(o){
  for(const [type,label] of groups){
  if(!o.rows.some(r=>r.kind===type))continue;
  ensure(23);y+=3;pdf.setFillColor('#edf1f4');pdf.roundedRect(15,y-5,180,9,1,1,'F');text(label,18,y+1,11,true);text('Valor',192,y+1,10,true,'right');y+=11;
- o.rows.forEach((r,i)=>{if(r.kind!==type)return;pdf.setFont('helvetica','normal');pdf.setFontSize(10.5);const lines=pdf.splitTextToSize(r.label+(amount(r.qty)>1?'  (x'+r.qty+')':''),120);ensure(lines.length*6+3);text(fmt(t.prices[i]),192,y,10.5,true,'right');for(const line of lines){text(line,18,y,10.5);y+=5.5}y+=3});
+ o.rows.forEach((r,i)=>{if(r.kind!==type)return;pdf.setFont('helvetica','normal');pdf.setFontSize(10.5);const lines=pdf.splitTextToSize(r.label+(amount(r.qty)!==1?'  (x'+r.qty+')':''),120);ensure(lines.length*6+3);text(fmt(t.prices[i]),192,y,10.5,true,'right');for(const line of lines){text(line,18,y,10.5);y+=5.5}y+=3});
  }
  ensure(25);pdf.setDrawColor('#c8d0db');pdf.line(16,y,194,y);y+=9;text('Total',16,y,15,true);text(fmt(t.total),194,y,16,true,'right');y+=13;
  para('Proposta válida até '+brDate(plusDays(o.date,s.days)),true);para(o.notes);if(s.guarantee)para('Garantia: '+s.guarantee);para(s.terms);
@@ -175,8 +180,8 @@ function download(f){const a=document.createElement('a');a.href=URL.createObject
 async function whatsapp(o){
  const msg='Olá, '+o.client+'! Segue o orçamento de '+service(o)+' ('+measure(o)+') no valor de '+fmt(totals(o).total)+'. Válido até '+brDate(plusDays(o.date,data.shop.days))+'. '+data.shop.name;
  const payload={files:[documentFile(o)],text:msg,title:'Orçamento '+number(o)};
- if(navigator.share&&navigator.canShare?.(payload)){
- try{await navigator.share(payload);toast('Se concluiu o envio, marque a proposta como enviada.');return}catch(e){if(e.name==='AbortError')return}}
+ if(navigator.share&&navigator.canShare?.({files:payload.files})){
+ try{await navigator.share({files:payload.files});toast('Se concluiu o envio, marque a proposta como enviada.');return}catch(e){if(e.name==='AbortError')return}}
  const url=linkWa(o.phone)+'?text='+encodeURIComponent(msg);
  show('Enviar pelo WhatsApp',`<p>Baixe o PDF, abra a conversa e anexe o arquivo. A mensagem já inclui o total da proposta.</p>${btn('Baixar PDF','pdf','file-pdf','secondary')}<a target="_blank" rel="noopener noreferrer" href="${url}" class="wa">${ic('whatsapp-logo')} Abrir WhatsApp</a>`);
 }
@@ -186,18 +191,28 @@ function calendar(o){
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Serralheria//Retorno//PT','BEGIN:VEVENT','UID:'+day+'-'+o.id+'@serralheria.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),'DTSTART:'+day+'T090000','DTEND:'+day+'T091500','SUMMARY:Retorno - '+safe(o.client),'DESCRIPTION:'+safe(service(o)+' '+o.phone),'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Retorno ao cliente','END:VALARM','END:VEVENT','END:VCALENDAR',''];
  download(new File([lines.join('\r\n')],'Retorno-'+o.id+'.ics',{type:'text/calendar'}));
 }
-function show(heading,content){dialog.innerHTML=`<div class="sectionTitle"><h2>${heading}</h2>${btn('','close','x','square').replace('type="button"','type="button" aria-label="Fechar"')}</div>${content}`;dialog.showModal()}
+function allowNewDraft(){
+ if(!getDraft(0))return true;
+ return window.confirm('Existe um rascunho de orçamento novo. Substituir por este? Para manter o anterior, cancele e volte à tela Hoje.');
+}
+function show(heading,content){dialog.innerHTML=`<div class="sectionTitle"><h2>${heading}</h2>${btn('','close','x','square').replace('type="button"','type="button" aria-label="Fechar"')}</div>${content}`;if(!dialog.open)dialog.showModal()}
 function refresh(){
  if(!work||!$('#items'))return;
  $('#calculation').innerHTML=totalPanel(work);const t=totals(work);
  $('#liveAmount').textContent=t?fmt(t.total):'Confira os itens';$('#profit').textContent=t?'Custo de '+fmt(t.cost)+' · Lucro de '+fmt(t.profit):'';
 }
 function rebuild(){const y=window.scrollY;view.innerHTML=editor(work);refresh();window.scrollTo(0,y);watchTotal()}
-function saveQuote(o){
+function cloneData(value){return JSON.parse(JSON.stringify(value))}
+function saveQuote(original){
+ const o=cloneData(original);
  const backup=JSON.stringify(data);
  if(!o.id){o.id=data.seq++;o.date=today()}
- data.quotes=[structuredClone(o),...data.quotes.filter(x=>x.id!==o.id)];
+ data.quotes=[cloneData(o),...data.quotes.filter(x=>x.id!==o.id)];
  if(!saveDb()){data=JSON.parse(backup);return}
+ if(document.querySelector('#editor')){
+ clearDraft(original.id);
+ try{if(original.brief===localStorage.getItem(briefKey))localStorage.removeItem(briefKey)}catch{}
+ }
  work=null;go('ver/'+o.id);
 }
 function present(){
@@ -209,8 +224,9 @@ function present(){
  case 'audio':return voice();
  case 'novo':case 'editar':case 'exemplo':case 'montar':
  if(route==='editar'&&!find(id))return dashboard();
+ if(!(route==='montar'&&work)){const draft=getDraft(route==='editar'?+id:0);if(draft){work=draft;notice='Rascunho recuperado. Confira os dados antes de salvar.';return editor(work)}}
  if(route!=='montar'||!work){
- work=route==='editar'?structuredClone(find(id)):fresh(route==='exemplo'?{client:'Márcia Oliveira',metal:18}:{});
+ work=route==='editar'?cloneData(find(id)):fresh(route==='exemplo'?{client:'Márcia Oliveira',metal:18}:{});
  notice=route==='exemplo'?'Exemplo do quiz. Confira os dados e ajuste os valores antes de salvar.':'Preços de referência. Confira os custos da sua oficina.'}
  return editor(work);
  case 'ver':if(find(id))return receipt(find(id));break;
@@ -218,11 +234,12 @@ function present(){
  return dashboard();
 }
 let observer;function watchTotal(){observer?.disconnect();const b=$('.quickTotal'),a=$('#editor aside');if(!a||!b||!window.IntersectionObserver)return;observer=new IntersectionObserver(([entry])=>{b.classList.toggle('review',entry.isIntersecting);b.lastElementChild.innerHTML=entry.isIntersecting?'Itens '+ic('arrow-up'):'Conferir '+ic('arrow-down')},{rootMargin:'0px 0px -40% 0px'});observer.observe(a)}function render(){
- stopSpeech();dialog.close();
+ if(location.hash!=='#montar')work=null;
+ stopSpeech();if(dialog.open)dialog.close();
  const route=location.hash.slice(1).split('/')[0]||'inicio';
  $('nav').innerHTML=[['inicio','Hoje','house'],['lista','Orçamentos','receipt'],['clientes','Clientes','users-three'],['catalogo','Serviços','toolbox']].map(([url,label,i])=>`<a href="#${url}" ${route===url?'aria-current="page"':''}>${ic(i)}${label}</a>`).join('');
  $('#shop').innerHTML=data.shop.logo?'<img src="'+data.shop.logo+'" alt="">':ic('user-circle');
- view.innerHTML=present();view.className=$('.dash')?'home':$('.layout')?'broad':'narrow';refresh();window.scrollTo(0,0);watchTotal();
+ view.innerHTML=present();view.className=$('.dash')?'home':$('.layout')?'broad':'narrow';refresh();window.scrollTo(0,0);watchTotal();window.refreshOffice?.();
 }
 function addItem(r){
  work.rows.push(r);$('#items').insertAdjacentHTML('beforeend',itemEditor(r,work.rows.length-1));refresh();
@@ -237,20 +254,20 @@ document.addEventListener('click',e=>{
  case 'fillExample':stopSpeech();$('[name=brief]').value='Orçamento pra Dona Márcia. Portão basculante de três por dois e vinte, metalon galvanizado chapa dezoito, com motor, pintado e instalado.';break;
  case 'parse':{
  stopSpeech();const str=$('[name=brief]').value.trim();if(!str)return toast('Descreva o serviço ou use o exemplo.');
- const p=parseBrief(str);notice='Confira as medidas, os itens e os preços de referência antes de salvar.';
+ if(!allowNewDraft())return;const p=parseBrief(str);notice='Confira as medidas, os itens e os preços de referência antes de salvar.';
  if(p.id==null){p.id=15;notice='Não reconheci o tipo de serviço. Escolha uma opção ou preencha os itens.'}
- work=fresh(p);if(p.id===15)work.name=str.slice(0,100);go('montar');break}
+ work=fresh(p);work.brief=str;if(p.id===15)work.name=str.slice(0,100);go('montar');break}
  case 'add':addItem({...row('mat','',0),custom:true});break;
  case 'del':{const [removed]=work.rows.splice(+arg,1);if(removed.source)(work.removed??=[]).push(removed.source)}$('#items').innerHTML=work.rows.map(itemEditor).join('');refresh();break;
  case 'unexpected':show('Imprevisto',`<form id="extra">${art('perdas')}${dropdown('Tipo','kind',surprises.map(a=>a[0]),0)}${input('Descrição','description',surprises[0][0],'text','required')}${input('Valor (R$)','value',surprises[0][1],'money','required')}<button class="primary">Adicionar ao orçamento</button></form>`);break;
- case 'repeat':{const old=find(arg);work=fresh({client:old.client,phone:old.phone,address:old.address});notice='Confira os dados do cliente.';go('montar');break}
- case 'duplicate':work=structuredClone(o);work.id=0;work.status=0;work.reminder='';notice='Cópia da proposta '+number(o);go('montar');break;
+ case 'repeat':{if(!allowNewDraft())return;const old=find(arg);work=fresh({client:old.client,phone:old.phone,address:old.address});notice='Confira os dados do cliente.';go('montar');break}
+ case 'duplicate':if(!allowNewDraft())return;work=cloneData(o);work.id=0;work.status=0;work.reminder='';notice='Cópia da proposta '+number(o);go('montar');break;
  case 'removeLogo':mobileFile='';$('#logo').src='/app/simbolo.svg';$('#image').value='';break;
- case 'pdf':try{download(documentFile(o))}catch{toast('Não foi possível criar o PDF. Recarregue a página e tente novamente.')}break;
+ case 'pdf':try{const file=documentFile(o);if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){if(navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError')download(file)});break}}download(file)}catch{toast('Não foi possível criar o PDF. Recarregue a página e tente novamente.')}break;
  case 'wa':whatsapp(o).catch(()=>toast('Não foi possível compartilhar. Baixe o PDF.'));break;
  case 'calendar':calendar(o);break;
  case 'delete':show('Excluir orçamento?',`<p>O orçamento ${number(o)} de ${esc(o.client)} será removido deste navegador.</p>${btn('Confirmar exclusão','confirmDelete','trash','primary danger')}`);break;
- case 'confirmDelete':data.quotes=data.quotes.filter(q=>q.id!==o.id);saveDb();dialog.close();go('lista');break;
+ case 'confirmDelete':{const old=data.quotes;data.quotes=old.filter(q=>q.id!==o.id);if(saveDb()){clearDraft(o.id);dialog.close();go('lista')}else data.quotes=old;break}
  }
 });
 document.addEventListener('input',e=>{
@@ -269,10 +286,14 @@ document.addEventListener('change',async e=>{
  const el=e.target,k=el.name;
  if(el.id==='image'){
  const file=el.files[0];if(!file)return;
- try{const pic=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=canvas.height=240;const ctx=canvas.getContext('2d');const scale=240/Math.max(pic.width,pic.height),w=pic.width*scale,h=pic.height*scale;ctx.fillStyle='white';ctx.fillRect(0,0,240,240);ctx.drawImage(pic,(240-w)/2,(240-h)/2,w,h);pic.close();mobileFile=canvas.toDataURL('image/png');$('#logo').src=mobileFile}catch{toast('Escolha uma imagem PNG ou JPEG.')}return;
+ logoPending=true;
+ try{let pic;
+ if(window.createImageBitmap)pic=await createImageBitmap(file);
+ else{pic=new Image();pic.src=URL.createObjectURL(file);try{await pic.decode()}finally{URL.revokeObjectURL(pic.src)}}
+ if(!el.isConnected)return;const canvas=document.createElement('canvas');canvas.width=canvas.height=240;const ctx=canvas.getContext('2d');const scale=240/Math.max(pic.width,pic.height),w=pic.width*scale,h=pic.height*scale;ctx.fillStyle='white';ctx.fillRect(0,0,240,240);ctx.drawImage(pic,(240-w)/2,(240-h)/2,w,h);pic.close?.();mobileFile=canvas.toDataURL('image/png');$('#logo').src=mobileFile}catch{toast('Escolha uma imagem PNG ou JPEG.')}finally{logoPending=false}return;
  }
  if(el.closest('#extra')&&k==='kind'){const [l,v]=surprises[+el.value];$('#extra [name=description]').value=l;$('#extra [name=value]').value=v;return}
- if(!$('#editor')&&current()&&['status','reminder'].includes(k)){const o=current();o[k]=k==='status'?Number(el.value):el.value;if(saveDb()){const y=window.scrollY;view.innerHTML=receipt(o);window.scrollTo(0,y);toast('Alteração salva.')}return}
+ if(!$('#editor')&&current()&&['status','reminder'].includes(k)){const o=current(),prev=o[k];o[k]=k==='status'?Number(el.value):el.value;if(saveDb()){const y=window.scrollY;view.innerHTML=receipt(o);window.scrollTo(0,y);toast('Alteração salva.')}else{el.value=o[k]=prev}return}
  if(!el.closest('#editor'))return;
  if(k==='client'){const client=data.quotes.find(o=>o.client===el.value);if(client&&!work.phone){for(const f of ['phone','address'])if(!work[f]){$('[name='+f+']').value=work[f]=client[f]}}return}
  if(!['service','width','height','qty','motor','paint','install'].includes(k))return;
@@ -288,26 +309,28 @@ document.addEventListener('change',async e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
  if(f.id==='profile'){
+ if(logoPending)return toast('Aguarde o carregamento da logo.');
  if(!d.name.trim())return toast('Informe um nome para a oficina.');
- data.shop={...d,logo:mobileFile};if(saveDb()){go('inicio');toast('Dados salvos.')}return
+ const old=data.shop;data.shop={...d,logo:mobileFile};if(saveDb()){go('inicio');toast('Dados salvos.')}else data.shop=old;return
  }
  if(f.id==='catalog'){
  const prices=templates.map((_,i)=>[amount(d['m'+i]),amount(d['l'+i])]),extras=extraRows.map((_,i)=>amount(d['x'+i]));
  if([...prices.flat(),...extras].some(x=>!Number.isFinite(x)))return toast('Confira os preços. Use números positivos ou zero.');
- data.prices=prices;data.extras=extras;if(saveDb()){go('inicio');toast('Tabela de preços salva.')}return
+ const old=[data.prices,data.extras];data.prices=prices;data.extras=extras;if(saveDb()){go('inicio');toast('Tabela de preços salva.')}else [data.prices,data.extras]=old;return
  }
  if(f.id==='extra'){
  if(!(amount(d.value)>0)||!d.description.trim())return toast('Informe a descrição e um valor maior que zero.');
  const r=row('extra',d.description,amount(d.value));dialog.close();
- if($('#editor'))addItem(r);else{const copy=structuredClone(current());copy.rows.push(r);copy.status=0;saveQuote(copy)}return
+ if($('#editor'))addItem(r);else{const copy=cloneData(current());copy.rows.push(r);copy.status=0;saveQuote(copy)}return
  }
  if(f.id==='editor'){
  const t=totals(work);
+ if(work.service===15&&!work.name.trim())return toast('Descreva o serviço.');
  if(!work.client.trim()||!work.rows.length||!t||t.total<=0||work.rows.some(r=>!r.label.trim()||!(amount(r.qty)>0))||!(amount(work.qty)>0))return toast('Confira cliente, itens, quantidades, valores e margem.');
  if((work.width||work.height)&&(!(amount(work.width)>0)||!(amount(work.height)>0)))return toast('Preencha as duas medidas ou use apenas a quantidade.');
  if(work.phone&&!/^\d{10,13}$/.test(toNumber(work.phone)))return toast('Informe o WhatsApp com DDD ou deixe o campo vazio.');
  if(work.id)work.status=0;saveQuote(work);
  }
 });
-window.addEventListener('hashchange',render);render();
+window.addEventListener('hashchange',render);
 

@@ -244,3 +244,17 @@ header{background:#132433;color:white;border-bottom:0}
 }
 
 
+header{padding-top:env(safe-area-inset-top)}
+.installBox{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:13px 14px;background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:16px;color:var(--ink)}
+.installBox img{border-radius:10px}
+.installBox span{flex:1;display:grid;font-size:.96rem;font-weight:800}
+.installBox small{font-weight:500;color:var(--text);font-size:.8rem}
+.installBox i{font-size:24px;color:#bc4a11}
+.backups{margin-top:18px}
+#dialog ol{padding-left:22px;margin:0}
+#dialog li+li{margin-top:10px}
+#dialog{max-height:85vh;overflow:auto}
+.draft{margin:14px 0;display:grid;gap:8px}
+.paper,.quoteRow,.welcome,.client,dt{overflow-wrap:anywhere}
+@media(max-width:760px){input,textarea,select{font-size:16px}}
+@media(display-mode:standalone){.installBox{display:none}}

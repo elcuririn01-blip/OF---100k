@@ -6,16 +6,23 @@
 <title>Orçamentos · Serralheria no Preço Certo</title>
 <meta name="theme-color" content="#152331">
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Serralheria">
+<script>if(location.pathname==='/app')history.replaceState(null,'','/app/'+location.search+location.hash)</script>
 <link rel="icon" href="/app/icone.svg">
 <link rel="stylesheet" href="/app/vendor/ph-bold.css">
-<link rel="stylesheet" href="/app/oficina-app.css?v=4">
+<link rel="stylesheet" href="/app/oficina-app.css?v=5">
 <script defer src="/app/vendor/pdf.js"></script>
-<script defer src="/app/servicos.js"></script>
-<script defer src="/app/propostas.js?v=6"></script>
+<script defer src="/app/servicos.js?v=2"></script>
+<script defer src="/app/propostas.js?v=7"></script>
+<script defer src="/app/oficina.js?v=1"></script>
 </head>
 <body>
 <header><div class="bar"><a href="#inicio" class="brand"><img src="/app/simbolo.svg?v=4" alt="" width="42" height="42"><span>Serralheria<small>no <b>Preço</b> Certo</small></span></a><nav aria-label="Menu do aplicativo"></nav><a href="#perfil" id="shop" aria-label="Configurar minha oficina"></a></div></header>
-<main id="view"><noscript>Ative o JavaScript para montar seus orçamentos.</noscript></main>
+<main id="view"><p class="notice">Abrindo sua oficina… <a href="">Recarregar</a></p><noscript>Ative o JavaScript para montar seus orçamentos.</noscript></main>
 <div id="toast" role="status"></div>
 <dialog id="dialog"></dialog>
 </body></html>
