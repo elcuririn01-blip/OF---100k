@@ -258,3 +258,7 @@ header{padding-top:env(safe-area-inset-top)}
 .paper,.quoteRow,.welcome,.client,dt{overflow-wrap:anywhere}
 @media(max-width:760px){input,textarea,select{font-size:16px}}
 @media(display-mode:standalone){.installBox{display:none}}
+.costExample{background:#fff4ec;color:#763a1b;border-left:4px solid #ed6520;text-align:left;padding:13px 16px;border-radius:8px;font-size:.95rem}
+.priceOrigin{justify-self:start;padding:3px 10px;border-radius:8px;font-weight:800;color:#086749;background:#e0f7ee}
+.priceOrigin.missing{color:#8c4118;background:#fff0e3}
+.item:has(.missing) [data-prop=price]{border-color:#cc651e;background:#fffaf6}

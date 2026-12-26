@@ -46,10 +46,11 @@ function parseBrief(text){
  s=s.replace(/(\d+) e mei[oa]\b/g,'$1,50');
  const dims=s.match(/(\d+(?:[.,]\d+)?)\s*(?:metros?|m)?\s*(?:x|×|por)\s*(\d+(?:[.,]\d+)?)/);
  const one=s.match(/(\d+(?:[.,]\d+)?)\s*(?:metros?\b|m²|m2|m\b|unidades?)/);
- const margin=s.match(/(?:margem|lucro)(?: de)?\s*(\d+(?:[.,]\d+)?)/)||s.match(/(\d+(?:[.,]\d+)?)\s*(?:%|por cento)\s*(?:de )?(?:margem|lucro)/);
+ const margin=spokenNumbers(plain(text)).match(/(?:margem|lucro)(?: de)?\s*(\d+(?:[.,]\d+)?)/)||spokenNumbers(plain(text)).match(/(\d+(?:[.,]\d+)?)\s*(?:%|por cento)\s*(?:de )?(?:margem|lucro)/);
  const client=text.match(/(?:cliente|para|pra)\s+(?:(?:a|o|dona|senhor|senhora|sr\.?|sra\.?)\s+)*([\p{L}]+(?:\s+(?!(?:de|com|sem|para|portão|portao|grade|um|uma|dois|três|corrimão|cobertura|guarda|no|na|margem)\b)[\p{L}]+){0,2})/iu);
- const explicit=(label)=>{const m=s.match(new RegExp('(?:'+label+')(?: de| por| custa| custou)?\\s*(?:r\\$\\s*)?([0-9.,]+)'));return m?amount(m[1].replace(/[.,]$/,'')):null};
- return {id,client:client?.[1]||'',w:dims?amount(dims[1]):0,h:dims?amount(dims[2]):0,qty:one?amount(one[1]):0,margin:margin?amount(margin[1]):null,motor:/motor|automatiz/.test(s)&&!/sem (?:o )?motor/.test(s),paint:!/sem pintura|sem pintar/.test(s),install:!/sem instalacao|sem instalar/.test(s),mat:explicit('materia(?:l|is)'),mo:explicit('mao de obra'),metal:s.match(/chapa\s*(\d{1,2})\b/)?.[1]};
+ const costs=readCosts(text);
+ const withItem=(item,pattern)=>!!costs[item]||pattern.test(s);
+ return {id,client:client?.[1]||'',w:dims?amount(dims[1]):0,h:dims?amount(dims[2]):0,qty:one?amount(one[1]):0,margin:margin?amount(margin[1]):null,costs,motor:withItem('motor',/motor|automatiz/)&&!/sem (?:o )?motor/.test(s),paint:withItem('paint',/pintura|pintad|pintar/)&&!/sem pintura|sem pintar/.test(s),install:withItem('install',/instalacao|instalad|instalar|montagem/)&&!/sem instalacao|sem instalar/.test(s),metal:s.match(/chapa\s*(\d{1,2})\b/)?.[1]};
 }
 function totals(o){
  const raw=o.rows.map(r=>round(amount(r.qty)*amount(r.price)));
