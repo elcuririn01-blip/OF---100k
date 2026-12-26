@@ -13,7 +13,7 @@ function recordDraft(){
  if(work&&$('#editor'))storeLocal(draftKey(work.id),JSON.stringify(work));
 }
 function refreshOffice(){
- if(blocked)toast('Armazenamento indisponível. Abra no navegador normal e confira os dados antes de continuar.');
+ if(blocked)toast('Armazenamento indisponível. Verifique o espaço livre e reabra o app.');
  if($('#drafts')){
   for(const id of [0,...data.quotes.map(q=>q.id)]){
    const d=getDraft(id);if(!d)continue;
@@ -23,7 +23,7 @@ function refreshOffice(){
    box.append(a);box.insertAdjacentHTML('beforeend',btn('Descartar rascunho','discard:'+id,'','text'));
    $('#drafts').append(box);
   }
-  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('.installBox').hidden=true;
+
  }
  if($('[name=brief]'))try{$('[name=brief]').value=localStorage.getItem(briefKey)||''}catch{}
  if(location.hash==='#montar')recordDraft();
@@ -33,17 +33,40 @@ for(const type of ['input','change'])document.addEventListener(type,e=>{
  if(e.target.closest('#editor')||e.target.dataset.prop||e.target.matches('[name=service]'))recordDraft();
 });
 document.addEventListener('submit',e=>{if(e.target.id==='extra')recordDraft()});
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
-window.addEventListener('appinstalled',()=>{installPrompt=null;if($('.installBox'))$('.installBox').hidden=true});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;updateInstall()});
+window.addEventListener('appinstalled',()=>{
+ installPrompt=null;updateInstall();
+ if($('.launchTip'))$('.launchTip').textContent='Instalação concluída. Abra Serralheria pelo ícone do app.';
+});
 async function installOffice(){
- if(installPrompt){
-  const evt=installPrompt;installPrompt=null;
-  try{await evt.prompt();await evt.userChoice;return}catch{}
- }
- const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const apple='<h3>iPhone e iPad</h3><ol><li>Abra este link no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</li><li>Se aparecer, ative <b>Abrir como App da Web</b> e toque em <b>Adicionar</b>.</li></ol>';
- const android='<h3>Android</h3><ol><li>Abra o link no <b>Chrome</b>.</li><li>Toque no menu ⋮ e em <b>Adicionar à tela inicial</b> ou <b>Instalar aplicativo</b>.</li><li>Confirme a instalação.</li></ol>';
- show('Adicionar à tela inicial',(ios?apple:android+apple)+'<p class="hint">Se você já criou orçamentos, exporte seus dados em Minha oficina antes de instalar. Abra o app conectado pela primeira vez. O ditado e o envio podem precisar de internet.</p>');
+ const evt=installPrompt;if(!evt)return;
+ installPrompt=null;updateInstall();
+ try{await evt.prompt();await evt.userChoice}catch{toast('Use a opção de instalar no menu do navegador.')}
+}
+function exportOffice(){
+ if(blocked){toast('Não foi possível ler os dados. Não apague o armazenamento.');return}
+ if(localStorage.getItem(key)!==lastSaved){toast('Os dados mudaram. Reabra a oficina para exportar a versão atual.');return}
+ const drafts=[0,...data.quotes.map(q=>q.id)].map(getDraft).filter(Boolean);
+ const backup={...data,drafts,brief:readBrief()};
+ download(new File([JSON.stringify(backup)],'Oficina-'+today()+'.json',{type:'application/json'}));
+}
+function replaceOffice(backup){
+ if(blocked||localStorage.getItem(key)!==lastSaved){toast('Reabra a oficina antes de importar.');return false}
+ const {drafts,brief,...db}=backup,old=data;
+ const keys=new Set([briefKey,draftKey(0),...old.quotes.map(q=>draftKey(q.id)),...db.quotes.map(q=>draftKey(q.id))]);
+ const previous=new Map();
+ try{
+  for(const k of keys)previous.set(k,localStorage.getItem(k));
+  for(const k of keys)localStorage.removeItem(k);
+  for(const draft of drafts)localStorage.setItem(draftKey(draft.id),JSON.stringify(draft));
+  if(brief)localStorage.setItem(briefKey,brief);
+  data=db;
+  if(saveDb())return true;
+ }catch{toast('Não foi possível importar. Verifique o espaço disponível.')}
+ data=old;
+ for(const k of previous.keys())localStorage.removeItem(k);
+ for(const [k,v] of previous)if(v!==null)localStorage.setItem(k,v);
+ return false;
 }
 function checkBackup(d){
  const check=ok=>{if(!ok)throw Error('Cópia inválida')};
@@ -63,6 +86,18 @@ function checkBackup(d){
   check(Array.isArray(q.rows)&&q.rows.length&&q.rows.every(r=>typeof r.label==='string'&&['mat','mo','extra'].includes(r.kind)&&amount(r.qty)>0&&amount(r.price)>=0));
   check(totals(q)?.total>0&&amount(q.qty)>0);
  }
+ d.notebook??=[];d.drafts??=[];d.brief??='';
+ check(Array.isArray(d.notebook)&&Array.isArray(d.drafts)&&typeof d.brief==='string');
+ const notes=new Set();
+ for(const n of d.notebook){
+  check(typeof n.id==='string'&&/^[a-f0-9]{4,32}$/.test(n.id)&&!notes.has(n.id)&&typeof n.title==='string'&&typeof n.body==='string'&&Number.isSafeInteger(n.time));
+  notes.add(n.id);
+ }
+ for(const q of d.drafts){
+  check((q.id===0||ids.has(q.id))&&Number.isInteger(q.service)&&templates[q.service]&&Array.isArray(q.rows));
+  check(['client','phone','address','notes','name','width','height','qty','margin'].every(k=>typeof q[k]==='string'));
+  check(q.rows.every(r=>typeof r.label==='string'&&typeof r.price==='string'&&typeof r.qty==='string'&&['mat','mo','extra'].includes(r.kind)));
+ }
  d.seq=d.quotes.reduce((n,q)=>Math.max(n,q.id+1),Number.isSafeInteger(d.seq)&&d.seq>0?d.seq:1);
  return d;
 }
@@ -72,7 +107,7 @@ document.addEventListener('change',async e=>{
  try{
   if(file.size>12*1024*1024)throw Error();
   imported=checkBackup(JSON.parse(await file.text()));
-  show('Importar cópia?', '<p>A cópia tem '+imported.quotes.length+' orçamento(s). Ela substituirá os dados e rascunhos atuais deste dispositivo. Exporte antes se quiser guardá-los.</p>'+btn('Substituir dados','acceptImport','','primary'));
+  show('Importar cópia?', '<p>A cópia tem '+imported.quotes.length+' orçamento(s) e '+imported.notebook.length+' anotação(ões). Ela substituirá os dados e rascunhos atuais deste dispositivo. Exporte antes se quiser guardá-los.</p>'+btn('Substituir dados','acceptImport','','primary'));
  }catch{imported=null;toast('Arquivo inválido. Selecione a cópia JSON exportada pela oficina.')}
 });
 document.addEventListener('click',e=>{
@@ -84,16 +119,16 @@ document.addEventListener('click',e=>{
  case 'fillExample':storeLocal(briefKey,$('[name=brief]').value);break;
  case 'discard':show('Descartar rascunho?',btn('Descartar alterações','drop:'+arg,'trash','primary danger'));break;
  case 'drop':clearDraft(+arg);render();break;
- case 'export':download(new File([JSON.stringify(data)],'Oficina-'+today()+'.json',{type:'application/json'}));break;
+ case 'export':exportOffice();break;
  case 'acceptImport':{
   if(!imported)return;
-  const old=data;data=imported;
-  if(!saveDb()){data=old;dialog.close();return}
-  imported=null;clearDraft(0);for(const q of old.quotes)clearDraft(q.id);
-  try{localStorage.removeItem(briefKey)}catch{}
-  dialog.close();go('inicio');toast('Cópia importada.');break
+  dialog.close();if(!replaceOffice(imported))return;
+  imported=null;go('inicio');toast('Cópia importada.');break
  }
  }
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/app/sw.js',{scope:'/app/',updateViaCache:'none'}).catch(()=>toast('Sem acesso offline. Reconecte e abra novamente.'));
+window.addEventListener('hashchange',render);
+matchMedia('(display-mode: standalone)').addEventListener?.('change',render);
+if(inOffice()&&navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 render();

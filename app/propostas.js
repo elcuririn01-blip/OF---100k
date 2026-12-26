@@ -11,11 +11,11 @@ const dropdown=(label,key,values,sel)=>`<label>${label}<select name="${key}">${o
 const key='serralheria-oficina-3', statuses=['Em aberto','Enviado','Aprovado','Recusado'];
 const title=(heading,back='inicio')=>`<div class="pageTitle"><a class="square" aria-label="Voltar" href="#${back}">${ic('caret-left')}</a><h1>${heading}</h1></div>`;
 const head=(label,image)=>`<div class="sectionTitle"><h2>${label}</h2>${art(image)}</div>`;
-let data={shop:{name:'',phone:'',city:'',terms:'',guarantee:'',days:'7',logo:''},prices:templates.map(t=>t.slice(3,5)),extras:extraRows.map(r=>r[1]),quotes:[],seq:1};
+let data={shop:{name:'',phone:'',city:'',terms:'',guarantee:'',days:'7',logo:''},prices:templates.map(t=>t.slice(3,5)),extras:extraRows.map(r=>r[1]),quotes:[],notebook:[],seq:1};
 let logoPending=false,work=null, speech=null, timer, notice='', mobileFile=null;
 let lastSaved=null,blocked=false;
 try{lastSaved=localStorage.getItem(key);if(lastSaved){const stored=JSON.parse(lastSaved);if(!Array.isArray(stored?.quotes)||!stored.shop)throw Error();data={...data,...stored,shop:{...data.shop,...stored.shop}};data.seq=data.quotes.reduce((n,q)=>Math.max(n,q.id+1),data.seq)}}catch{blocked=true}
-function saveDb(){try{if(blocked||localStorage.getItem(key)!==lastSaved){toast('Dados indisponíveis ou alterados em outra janela. Reabra a oficina antes de salvar.');return false}const raw=JSON.stringify(data);localStorage.setItem(key,raw);lastSaved=raw;return true}catch{toast('Não foi possível salvar neste navegador. Confira o espaço disponível.');return false}}
+function saveDb(){try{if(blocked||localStorage.getItem(key)!==lastSaved){toast('Dados indisponíveis ou alterados em outra janela. Reabra a oficina antes de salvar.');return false}const raw=JSON.stringify(data);localStorage.setItem(key,raw);lastSaved=raw;return true}catch{toast('Não foi possível salvar neste aparelho. Confira o espaço disponível.');return false}}
 function toast(msg){$('#toast').textContent=msg;$('#toast').classList.add('active');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('active'),4500)}
 const go=hash=>{if(location.hash==='#'+hash)render();else location.hash=hash};
 const today=()=>dateKey();
@@ -34,7 +34,7 @@ function dashboard(){
  <div class="hero"><div><h2>Orçamento por áudio</h2><p>Diga o serviço, as medidas e os preços. Complete o que faltar depois.</p>
  <a href="#audio" class="primary">${ic('microphone')} Falar o serviço</a></div>${art('audio')}</div>
  <a class="manual" href="#novo">${ic('note-pencil')} Digitar orçamento e preços</a>
- <div id="drafts"></div><button class="installBox" type="button" data-action="install"><img src="/app/icone-180.png" width="42" height="42" alt=""><span>Adicionar à tela inicial<small>Acesse a oficina mesmo sem internet</small></span>${ic('download-simple')}</button>
+ <div id="drafts"></div><a class="notebookEntry" href="#anotacoes">${ic('note-pencil')}<span>Anotações<small>Medidas, compras e recados da oficina</small></span>${ic('caret-right')}</a>
  <div class="stats"><div><small>Orçado no mês</small><b>${fmt(list.reduce((s,o)=>s+totals(o).total,0))}</b></div><div><small>Aprovados</small><b>${list.filter(o=>o.status===2).length} de ${list.length}</b></div></div>
  <h2>Ferramentas</h2>
  <div class="tools">${[['catalogo','Serviços e preços','ferramentas'],['clientes','Clientes','cliente'],['retornos','Retornos','tempo'],['perfil','Minha oficina','solda']].map(([url,l,a])=>`<a href="#${url}">${art(a)}<span>${l}</span></a>`).join('')}</div></section>
@@ -42,7 +42,7 @@ function dashboard(){
  <div class="sectionTitle"><h2>Últimos orçamentos</h2><a href="#lista">Ver todos</a></div>
  ${data.quotes.slice(0,5).map(o=>rowLink(o)).join('')||empty('Seus orçamentos aparecerão aqui.','calculo')}
  <a class="sample" href="#exemplo">${art('portao')}<span><strong>Portão basculante com motor</strong><small>Ver orçamento de exemplo</small></span>${ic('caret-right')}</a>
- <p class="hint">Seus dados ficam neste navegador. Em Minha oficina, exporte uma cópia antes de trocar de navegador ou instalar no iPhone.</p></section></div>`;
+ <p class="hint">Os dados ficam neste aparelho. <a href="#perfil">Faça uma cópia em Minha oficina</a> antes de desinstalar ou trocar de aparelho.</p></section></div>`;
 }
 function list(which){
  const reminders=which==='retornos',clients=which==='clientes';
@@ -61,7 +61,7 @@ function profile(){const s=data.shop;mobileFile=s.logo;
  ${input('Validade em dias','days',s.days,'number','min="1" max="365" required')}
  ${input('Garantia','guarantee',s.guarantee,'text','placeholder="Ex. 1 ano na estrutura"')}
  ${textarea('Condições de pagamento e observações','terms',s.terms)}
- <button class="primary">Salvar dados</button></form><section class="panel backups"><h2>Cópia de segurança</h2><p class="hint">Os dados ficam neste dispositivo. Exporte seus orçamentos, clientes, preços e perfil. Guarde o arquivo em local seguro e importe no app instalado.</p><button class="secondary" data-action="export">Exportar dados</button><label class="secondary">Importar cópia<input hidden type="file" accept=".json,application/json" id="restore"></label></section>`}
+ <button class="primary">Salvar dados</button></form><section class="panel backups"><h2>Cópia de segurança</h2><p class="hint">Os dados ficam neste dispositivo. Exporte anotações, rascunhos, pedidos, orçamentos, clientes, preços e perfil. Guarde o arquivo em local seguro e importe no app instalado.</p><button class="secondary" data-action="export">Exportar dados</button><label class="secondary">Importar cópia<input hidden type="file" accept=".json,application/json" id="restore"></label></section>`}
 function catalog(){
  return `${title('Serviços e preços')}<form id="catalog"><div class="panel">${head('Tabela da oficina','ferramentas')}<p class="hint">Os preços iniciais são exemplos. Ajuste os custos para cada quantidade de referência. As mudanças valem para novos orçamentos.</p>
  ${templates.map(([name,unit,q],i)=>`<details class="service"><summary>${name}<small>${String(q).replace('.',',')} ${unit}</small></summary><div class="two">${input('Material (R$)','m'+i,data.prices[i][0],'money')}${input('Mão de obra (R$)','l'+i,data.prices[i][1],'money')}</div></details>`).join('')}</div>
@@ -133,7 +133,7 @@ function editor(o){
  <div id="items">${o.rows.map(itemEditor).join('')}</div>
  <div class="flex">${btn('Adicionar item','add','plus','secondary')}${btn('Imprevisto','unexpected','warning','secondary')}</div></section></div>
  <aside class="stack"><section class="panel">${head('Valores','calculo')}${input('Margem sobre a venda (%)','margin',o.margin,'money','required')}<p class="hint">A margem é distribuída entre os itens e não aparece para o cliente.</p><div id="calculation" aria-live="polite">${totalPanel(o)}</div><p id="profit" class="hint"></p></section>
- <section class="panel">${textarea('Observações para o cliente','notes',o.notes)}${input('Lembrete de retorno','reminder',o.reminder,'date')}
+ <section class="panel">${textarea('Anotações internas · fora do PDF','internal',o.internal||'')}${textarea('Observações para o cliente','notes',o.notes)}${input('Lembrete de retorno','reminder',o.reminder,'date')}
  <button class="primary" type="submit">${ic('check')} Salvar e conferir</button></section></aside></form>`;
 }
 const find=id=>data.quotes.find(o=>o.id===Number(id));
@@ -149,7 +149,7 @@ function receipt(o){
  ${groups.map(([type,label])=>o.rows.some(r=>r.kind===type)?`<h3>${label}</h3><dl>${o.rows.map((r,i)=>r.kind===type?`<div><dt>${esc(r.label)}${amount(r.qty)===1?'':' × '+esc(r.qty)}</dt><dd>${fmt(t.prices[i])}</dd></div>`:'').join('')}</dl>`:'').join('')}
  <dl><div class="total"><dt>Total</dt><dd>${fmt(t.total)}</dd></div></dl>
  ${[o.notes,s.guarantee&&'Garantia — '+s.guarantee,s.terms].filter(Boolean).map(str=>`<p class="hint multiline">${esc(str)}</p>`).join('')}</div>
- <aside class="stack"><section class="panel">${head('Enviar proposta','cliente')}
+ <aside class="stack">${o.internal?'<section class="panel"><h2>Anotações internas</h2><p class="multiline">'+esc(o.internal)+'</p><small>Não aparecem no PDF.</small></section>':''}<section class="panel">${head('Enviar proposta','cliente')}
  ${btn('Baixar PDF','pdf','file-pdf','primary')}${btn('Enviar no WhatsApp','wa','whatsapp-logo','wa')}
  <p class="hint">No celular, escolha o WhatsApp na tela de compartilhamento. Se o navegador não aceitar arquivos, baixe o PDF e anexe à mensagem.</p>
  <a class="secondary" href="#editar/${o.id}">${ic('pencil-simple')} Editar orçamento</a>${btn('Adicionar imprevisto','unexpected','warning','secondary')}</section>
@@ -225,6 +225,8 @@ function saveQuote(original){
 function present(){
  const [route,id]=location.hash.slice(1).split('/');
  switch(route){
+ case 'anotacoes':return notebook();
+ case 'nota':return editNote(id);
  case 'lista':case 'retornos':case 'clientes':return list(route);
  case 'perfil':return profile();
  case 'catalogo':return catalog();
@@ -241,6 +243,8 @@ function present(){
  return dashboard();
 }
 let observer;function watchTotal(){observer?.disconnect();const b=$('.quickTotal'),a=$('#editor aside');if(!a||!b||!window.IntersectionObserver)return;observer=new IntersectionObserver(([entry])=>{b.classList.toggle('review',entry.isIntersecting);b.lastElementChild.innerHTML=entry.isIntersecting?'Itens '+ic('arrow-up'):'Conferir '+ic('arrow-down')},{rootMargin:'0px 0px -40% 0px'});observer.observe(a)}function render(){
+ if(!inOffice()){installationPage();return}
+ $('header').hidden=false;
  if(location.hash!=='#montar')work=null;
  stopSpeech();if(dialog.open)dialog.close();
  const route=location.hash.slice(1).split('/')[0]||'inicio';
@@ -278,7 +282,7 @@ document.addEventListener('click',e=>{
  case 'pdf':try{const file=documentFile(o);if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){if(navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError')download(file)});break}}download(file)}catch{toast('Não foi possível criar o PDF. Recarregue a página e tente novamente.')}break;
  case 'wa':whatsapp(o).catch(()=>toast('Não foi possível compartilhar. Baixe o PDF.'));break;
  case 'calendar':calendar(o);break;
- case 'delete':show('Excluir orçamento?',`<p>O orçamento ${number(o)} de ${esc(o.client)} será removido deste navegador.</p>${btn('Confirmar exclusão','confirmDelete','trash','primary danger')}`);break;
+ case 'delete':show('Excluir orçamento?',`<p>O orçamento ${number(o)} de ${esc(o.client)} será removido deste aparelho.</p>${btn('Confirmar exclusão','confirmDelete','trash','primary danger')}`);break;
  case 'confirmDelete':{const old=data.quotes;data.quotes=old.filter(q=>q.id!==o.id);if(saveDb()){clearDraft(o.id);dialog.close();go('lista')}else data.quotes=old;break}
  }
 });
@@ -350,5 +354,3 @@ document.addEventListener('submit',e=>{
  if(work.id)work.status=0;saveQuote(work);
  }
 });
-window.addEventListener('hashchange',render);
-
